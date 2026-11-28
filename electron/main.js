@@ -8,7 +8,12 @@ function startServer() {
   const serverPath = path.join(__dirname, '..', 'server', 'server.js');
   serverProcess = fork(serverPath, [], {
     cwd: path.join(__dirname, '..'),
-    env: { ...process.env, PC_DESKTOP: 'true', PORT: '3000' },
+    env: {
+      ...process.env,
+      PC_DESKTOP: 'true',
+      PORT: '3000',
+      LOCAL_DATA_DIRECTORY: path.join(app.getPath('userData'), 'data')
+    },
     stdio: 'inherit'
   });
 }

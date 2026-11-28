@@ -1,10 +1,33 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
+const localStore = require('../../db/local-store');
+
+const useLocalStore = !process.env.DATABASE_URL || process.env.DATABASE_URL.includes('your_neon');
+
+function normalizeIncident(row) {
+  if (row.ir_number) return row;
+  return {
+    id: row.id,
+    ir_number: row.irNumber,
+    date_time: row.dateTime,
+    nature: row.nature,
+    place: row.place,
+    landmark: row.landmark,
+    severity: row.severity,
+    gis_coordinates: row.gisCoordinates,
+    patients: row.patients,
+    photos: row.photos,
+    responders: row.responders,
+    command_personnel: row.commandPersonnel,
+    created_at: row.created_at
+  };
+}
 
 // Get all reports from Neon PostgreSQL
 router.get('/', async (req, res) => {
   try {
+    if (useLocalStore) return res.json(localStore.getIncidents());
     const query = 'SELECT * FROM incidents ORDER BY created_at DESC';
     const result = await pool.query(query);
     res.json(result.rows);
@@ -17,6 +40,11 @@ router.get('/', async (req, res) => {
 // Save a new report to Neon PostgreSQL
 router.post('/', async (req, res) => {
   try {
+    if (useLocalStore) {
+      const row = localStore.createIncident(req.body);
+      return res.status(200).json({ success: true, data: normalizeIncident(row) });
+    }
+
     const report = req.body;
     const query = `
       INSERT INTO incidents (
@@ -50,6 +78,7 @@ router.post('/', async (req, res) => {
 // Get master data from Neon PostgreSQL
 router.get('/master-data', async (req, res) => {
   try {
+    if (useLocalStore) return res.json(localStore.getMasterData());
     const result = await pool.query('SELECT * FROM system_master_data');
     res.json(result.rows);
   } catch (err) {
@@ -62,10 +91,11 @@ router.get('/master-data', async (req, res) => {
 router.post('/master-data', async (req, res) => {
   try {
     const { category, itemValue } = req.body;
-    const query = `
-      INSERT INTO system_master_data (category, item_value) 
-      VALUES ($1, $2) RETURNING *;
-    `;
+    if (useLocalStore) {
+      const row = localStore.createMasterData(category, itemValue);
+      return res.status(200).json({ success: true, data: row });
+    }
+    const query = 'INSERT INTO system_master_data (category, item_value) VALUES ($1, $2) RETURNING *;';
     const result = await pool.query(query, [category, itemValue]);
     res.status(200).json({ success: true, data: result.rows[0] });
   } catch (err) {
@@ -77,24 +107,30 @@ router.post('/master-data', async (req, res) => {
 // Delete master data item
 router.delete('/master-data/:id', async (req, res) => {
   try {
-    const { id } = req.params;
-    await pool.query('DELETE FROM system_master_data WHERE id = $1', [id]);
+    if (useLocalStore) {
+      if (!localStore.deleteMasterData(req.params.id)) return res.status(404).json({ error: 'Master data item not found' });
+      return res.status(200).json({ success: true });
+    }
+    await pool.query('DELETE FROM system_master_data WHERE id = $1', [req.params.id]);
     res.status(200).json({ success: true });
   } catch (err) {
     console.error('Error deleting master data:', err);
-    res.status(500).json({ success: false, error: err.message });
+    res.status(500).json({ error: err.message });
   }
 });
 
 // Delete an incident report from Neon PostgreSQL
 router.delete('/:id', async (req, res) => {
   try {
-    const { id } = req.params;
-    await pool.query('DELETE FROM incidents WHERE id = $1', [id]);
+    if (useLocalStore) {
+      if (!localStore.deleteIncident(req.params.id)) return res.status(404).json({ error: 'Incident report not found' });
+      return res.status(200).json({ success: true });
+    }
+    await pool.query('DELETE FROM incidents WHERE id = $1', [req.params.id]);
     res.status(200).json({ success: true });
   } catch (err) {
     console.error('Error deleting incident:', err);
-    res.status(500).json({ success: false, error: err.message });
+    res.status(500).json({ error: err.message });
   }
 });
 

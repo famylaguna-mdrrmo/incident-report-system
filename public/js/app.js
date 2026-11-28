@@ -1176,21 +1176,43 @@ async function saveIncidentReport() {
     commandPersonnel: JSON.parse(JSON.stringify(commandList))
   };
 
+  let savedReport = newReport;
+  let saveMode = 'Desktop local database';
   try {
     const response = await fetch(`${API_BASE_URL}/api/incidents`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(newReport)
     });
-    if (!response.ok) throw new Error('Cloud sync failed');
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || 'Database save failed');
+
+    if (result.data?.id) {
+      savedReport = {
+        id: result.data.id,
+        irNumber: result.data.ir_number || newReport.irNumber,
+        dateTime: result.data.date_time || newReport.dateTime,
+        nature: result.data.nature || newReport.nature,
+        place: result.data.place || newReport.place,
+        landmark: result.data.landmark || newReport.landmark,
+        severity: result.data.severity || newReport.severity,
+        gisCoordinates: result.data.gis_coordinates || newReport.gisCoordinates,
+        patients: result.data.patients || newReport.patients,
+        photos: result.data.photos || newReport.photos,
+        responders: result.data.responders || newReport.responders,
+        commandPersonnel: result.data.command_personnel || newReport.commandPersonnel
+      };
+    }
   } catch (err) {
     console.error('Database sync error:', err);
+    alert(`Database save failed: ${err.message}`);
+    return;
   }
 
-  savedReports.unshift(newReport);
+  savedReports.unshift(savedReport);
   localStorage.setItem('aegis_reports', JSON.stringify(savedReports));
 
-  alert(`Incident Report ${irNumber} Saved Successfully!`);
+  alert(`Incident Report ${irNumber} Saved Successfully!\nStorage: ${saveMode}`);
   resetIncidentForm();
   switchModule(2);
 }
@@ -1332,10 +1354,9 @@ function viewReportRecord(id) {
       </div>
     </div>
 
-    <div class="grid grid-cols-2 gap-4 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200
-       
-        ${(report.responders || []).map(r => '<div>• <strong>' + r.name + '</strong> (' + r.agency + ' - ' + r.role + ')</div>').join('') || '<div class="text-slate
-       
+    <div class="grid grid-cols-2 gap-4 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
+      <div>
+        <h4 class="font-bold border-b border-slate-200 pb-1 mb-1 text-slate-700 uppercase">Responders</h4>
         ${(report.responders || []).map(r => '<div>• <strong>' + r.name + '</strong> (' + r.agency + ' - ' + r.role + ')</div>').join('') || '<div class="text-slate-400 italic">None recorded</div>'}
       </div>
       <div>
