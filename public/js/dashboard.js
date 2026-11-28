@@ -19,7 +19,9 @@ async function loadRecords() {
       id: row.id, irNumber: row.ir_number, dateTime: row.date_time,
       nature: row.nature, place: row.place, landmark: row.landmark,
       severity: row.severity, coordinates: row.gis_coordinates,
-      patients: row.patients || []
+      patients: row.patients || [], photos: row.photos || [],
+      responders: row.responders || [], commandPersonnel: row.command_personnel || [],
+      raw: row
     }));
   } catch (error) {
     console.error(error);
@@ -135,9 +137,99 @@ function drawRecent(filtered) {
 }
 
 function escapeHtml(value){return String(value??'').replace(/[&<>'"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]))}
+
+let selectedRecord = null;
+
+function showViewerSection(section) {
+  const dashboardView = document.getElementById('dashboard-view');
+  const recordsView = document.getElementById('records-view');
+  if (!dashboardView || !recordsView) return;
+  dashboardView.hidden = section !== 'dashboard';
+  recordsView.hidden = section !== 'records';
+  document.querySelectorAll('.sidebar nav a').forEach(link => link.classList.toggle('active', link.dataset.view === section));
+  if (section === 'records') renderRecordsTable();
+  history.replaceState(null, '', section === 'records' ? '#records' : '#dashboard');
+}
+
+function getRecordFilteredRows() {
+  const search = (document.getElementById('record-search')?.value || '').toLowerCase();
+  const period = document.getElementById('record-period')?.value || 'all';
+  const now = new Date();
+  return records.filter(record => {
+    const haystack = `${record.irNumber} ${record.nature} ${record.place} ${record.landmark} ${record.severity}`.toLowerCase();
+    if (search && !haystack.includes(search)) return false;
+    if (period === 'all') return true;
+    const date = new Date(record.dateTime);
+    if (period === 'month') return date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
+    return date.getFullYear() === now.getFullYear();
+  });
+}
+
+function renderRecordsTable() {
+  const tbody = document.getElementById('records-rows');
+  if (!tbody) return;
+  const rows = getRecordFilteredRows();
+  tbody.innerHTML = rows.length ? rows.map(record => `
+    <tr>
+      <td><b>${escapeHtml(record.irNumber)}</b></td>
+      <td>${record.dateTime ? escapeHtml(new Date(record.dateTime).toLocaleString()) : '—'}</td>
+      <td>${escapeHtml(record.nature || 'Unclassified')}</td>
+      <td>${escapeHtml(record.place || record.landmark || '—')}</td>
+      <td><span class="severity">${escapeHtml(record.severity || 'Low')}</span></td>
+      <td><button type="button" class="record-action" onclick="openReportModal(${record.id})">View / Download</button></td>
+    </tr>`).join('') : '<tr><td colspan="6">No incident records found.</td></tr>';
+}
+
+function openReportModal(id) {
+  selectedRecord = records.find(record => Number(record.id) === Number(id));
+  if (!selectedRecord) return;
+  document.getElementById('report-download-modal').hidden = false;
+  document.getElementById('record-modal-title').textContent = `Incident Report — ${selectedRecord.irNumber || 'Unknown'}`;
+  const patients = Array.isArray(selectedRecord.patients) ? selectedRecord.patients : [];
+  document.getElementById('record-modal-content').innerHTML = `
+    <div class="record-summary"><div><b>Nature</b><span>${escapeHtml(selectedRecord.nature || '—')}</span></div><div><b>Date / Time</b><span>${escapeHtml(selectedRecord.dateTime || '—')}</span></div><div><b>Location</b><span>${escapeHtml(selectedRecord.place || '—')}</span></div><div><b>Severity</b><span>${escapeHtml(selectedRecord.severity || '—')}</span></div></div>
+    <h3>Patients (${patients.length})</h3>
+    ${patients.length ? patients.map((patient, index) => `<div class="patient-summary"><b>Patient ${index + 1}: ${escapeHtml(patient.name || 'Unnamed')}</b><p>Age/Sex: ${escapeHtml(patient.age || '—')} / ${escapeHtml(patient.gender || '—')} · Hospitalized: ${escapeHtml(patient.hospitalized || '—')}</p><p>BP: ${escapeHtml(patient.bp || '—')} · HR: ${escapeHtml(patient.hr || '—')} · SpO2: ${escapeHtml(patient.spo2 || '—')} · GCS: ${escapeHtml(patient.gcs || '—')}</p><p>First aid: ${escapeHtml(patient.firstAid || 'None')}</p></div>`).join('') : '<p>No patient details recorded.</p>'}`;
+}
+
+function closeReportModal() {
+  document.getElementById('report-download-modal').hidden = true;
+  selectedRecord = null;
+}
+
+function downloadSelectedReport() {
+  if (!selectedRecord) return;
+  const printWindow = window.open('', '_blank', 'width=900,height=700');
+  if (!printWindow) return;
+  const patients = Array.isArray(selectedRecord.patients) ? selectedRecord.patients : [];
+  printWindow.document.write(`<!doctype html><html><head><title>${escapeHtml(selectedRecord.irNumber)}</title><style>body{font-family:Arial,sans-serif;color:#172033;margin:32px}h1{border-bottom:3px solid #1c6fd1;padding-bottom:12px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.box{border:1px solid #ccd4df;padding:10px}.patient{border:1px solid #ccd4df;padding:12px;margin:10px 0}.print{position:fixed;right:20px;top:20px;padding:10px 16px}@media print{.print{display:none}}</style></head><body><button class="print" onclick="window.print()">Print / Save PDF</button><h1>Famy MDRRMO Incident Report</h1><h2>${escapeHtml(selectedRecord.irNumber)}</h2><div class="grid"><div class="box"><b>Date / Time</b><br>${escapeHtml(selectedRecord.dateTime || '—')}</div><div class="box"><b>Nature</b><br>${escapeHtml(selectedRecord.nature || '—')}</div><div class="box"><b>Place</b><br>${escapeHtml(selectedRecord.place || '—')}</div><div class="box"><b>Severity</b><br>${escapeHtml(selectedRecord.severity || '—')}</div></div><h3>Patient Information</h3>${patients.length ? patients.map((patient,index)=>`<div class="patient"><b>Patient ${index+1}: ${escapeHtml(patient.name||'Unnamed')}</b><p>Age/Sex: ${escapeHtml(patient.age||'—')} / ${escapeHtml(patient.gender||'—')} · Hospitalized: ${escapeHtml(patient.hospitalized||'—')}</p><p>BP: ${escapeHtml(patient.bp||'—')} · HR: ${escapeHtml(patient.hr||'—')} · SpO2: ${escapeHtml(patient.spo2||'—')} · GCS: ${escapeHtml(patient.gcs||'—')}</p><p>First aid: ${escapeHtml(patient.firstAid||'None')}</p></div>`).join('') : '<p>No patient details recorded.</p>'}</body></html>`);
+  printWindow.document.close();
+}
+
+function downloadAllRecordsCSV() {
+  const rows = getRecordFilteredRows();
+  if (!rows.length) return alert('No incident reports available to export.');
+  const headers = ['IR Number','Date Time','Nature','Place','Landmark','Severity','Patients Count','Responders','Command Personnel'];
+  const csvRows = rows.map(record => [record.irNumber, record.dateTime, record.nature, record.place, record.landmark, record.severity, Array.isArray(record.patients) ? record.patients.length : 0, record.responders?.length || 0, record.commandPersonnel?.length || 0]);
+  const escapeCSV = value => `"${String(value ?? '').replaceAll('"','""')}"`;
+  const csv = [headers, ...csvRows].map(row => row.map(escapeCSV).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `Famy_Incident_Reports_${new Date().toISOString().slice(0,10)}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 document.getElementById('refresh').addEventListener('click',loadRecords);
 document.getElementById('period').addEventListener('change',renderDashboard);
 document.getElementById('type-filter').addEventListener('change',renderDashboard);
+document.getElementById('record-search')?.addEventListener('input',renderRecordsTable);
+document.getElementById('record-period')?.addEventListener('change',renderRecordsTable);
+document.getElementById('export-all')?.addEventListener('click',downloadAllRecordsCSV);
+document.getElementById('download-record-pdf')?.addEventListener('click',downloadSelectedReport);
 window.addEventListener('resize',()=>drawChart(getFilteredRecords()));
+if (location.hash === '#records') showViewerSection('records');
 loadRecords();
 setInterval(loadRecords,60000);

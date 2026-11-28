@@ -14,15 +14,14 @@
     <aside class="sidebar">
       <div class="brand"><div class="brand-mark">FM</div><div><strong>Famy MDRRMO</strong><span>Incident System</span></div></div>
       <nav>
-        <a class="active" href="dashboard.html"><span>◫</span> Dashboard</a>
-        <a href="index.html"><span>＋</span> Incident Details</a>
-        <a href="index.html#map"><span>⌖</span> Hazard Map</a>
-        <a href="index.html#settings"><span>⚙</span> System Settings</a>
+        <a class="active" href="#dashboard" data-view="dashboard" onclick="showViewerSection('dashboard')"><span>◫</span> Dashboard</a>
+        <a href="#records" data-view="records" onclick="showViewerSection('records')"><span>▤</span> View Records</a>
       </nav>
       <div class="municipality">MUNICIPALITY OF FAMY<br><b>LAGUNA, PHILIPPINES</b></div>
     </aside>
 
     <section class="content">
+      <section id="dashboard-view">
       <header class="topbar"><div><p>COMMAND OVERVIEW</p><h1>Incident Dashboard</h1></div><div class="status"><span></span> Live Database <strong id="last-updated">Updating...</strong></div></header>
 
       <div class="filters">
@@ -51,9 +50,29 @@
       </section>
 
       <section class="panel recent-panel">
-        <div class="panel-head"><div><p>LATEST ACTIVITY</p><h3>Recent incidents</h3></div><a href="index.html#reports">View all</a></div>
+        <div class="panel-head"><div><p>LATEST ACTIVITY</p><h3>Recent incidents</h3></div><button class="export-button" type="button" onclick="showViewerSection('records')">View all</button></div>
         <div class="table-wrap"><table><thead><tr><th>IR Number</th><th>Incident</th><th>Location</th><th>Severity</th><th>Reported</th></tr></thead><tbody id="recent-rows"></tbody></table></div>
       </section>
+      </section>
+
+      <section id="records-view" hidden>
+        <header class="topbar"><div><p>RECORD DIRECTORY</p><h1>View Records</h1></div><button id="export-all" class="export-button" type="button">Export all reports (CSV)</button></header>
+        <div class="filters records-filters">
+          <label>Search<input id="record-search" type="search" placeholder="IR number, incident, place..."></label>
+          <label>Reporting period<select id="record-period"><option value="all">All time</option><option value="month">This month</option><option value="year">This year</option></select></label>
+        </div>
+        <section class="panel records-panel">
+          <div class="table-wrap"><table><thead><tr><th>IR Number</th><th>Date / Time</th><th>Incident</th><th>Location</th><th>Severity</th><th>Actions</th></tr></thead><tbody id="records-rows"></tbody></table></div>
+        </section>
+      </section>
+
+      <div id="report-download-modal" class="record-modal" hidden>
+        <div class="record-modal-card">
+          <div class="record-modal-head"><h2 id="record-modal-title">Incident Report</h2><button type="button" class="record-modal-close" onclick="closeReportModal()">&times;</button></div>
+          <div id="record-modal-content"></div>
+          <div class="record-modal-actions"><button type="button" id="download-record-pdf">Download report</button><button type="button" onclick="closeReportModal()">Close</button></div>
+        </div>
+      </div>
     </section>
   </main>
   <script src="js/supabase-config.js"></script>
