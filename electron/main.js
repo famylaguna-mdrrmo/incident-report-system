@@ -12,6 +12,8 @@ function startServer() {
       ...process.env,
       PC_DESKTOP: 'true',
       PORT: '3000',
+      SUPABASE_URL: 'https://wcgapxgylzckzmrehmgu.supabase.co',
+      SUPABASE_ANON_KEY: 'sb_publishable_qRE5dTBaIu68bRuQ-9C20w_3mIWHrjz',
       LOCAL_DATA_DIRECTORY: path.join(app.getPath('userData'), 'data')
     },
     stdio: 'inherit'

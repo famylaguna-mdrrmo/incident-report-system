@@ -127,6 +127,10 @@ router.post('/', async (req, res) => {
 // Get master data from Neon PostgreSQL
 router.get('/master-data', async (req, res) => {
   try {
+    if (useSupabase) {
+      const rows = await supabaseRequest('system_master_data?select=*&order=id.asc');
+      return res.json(rows);
+    }
     if (useLocalStore) return res.json(localStore.getMasterData());
     const result = await pool.query('SELECT * FROM system_master_data');
     res.json(result.rows);
@@ -140,6 +144,14 @@ router.get('/master-data', async (req, res) => {
 router.post('/master-data', async (req, res) => {
   try {
     const { category, itemValue } = req.body;
+    if (useSupabase) {
+      const rows = await supabaseRequest('system_master_data', {
+        method: 'POST',
+        body: JSON.stringify({ category, item_value: itemValue }),
+        headers: { Prefer: 'return=representation' }
+      });
+      return res.status(200).json({ success: true, data: rows[0] || { category, item_value: itemValue } });
+    }
     if (useLocalStore) {
       const row = localStore.createMasterData(category, itemValue);
       return res.status(200).json({ success: true, data: row });
