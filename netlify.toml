@@ -2,6 +2,10 @@
   command = "node scripts/generate-supabase-config.js"
   publish = "public"
 
+[build.environment]
+  SECRETS_SCAN_OMIT_PATHS = "public/js/supabase-config.js"
+  SECRETS_SCAN_OMIT_KEYS = "SUPABASE_URL,SUPABASE_ANON_KEY"
+
 [[redirects]]
   from = "/"
   to = "/dashboard.html"
