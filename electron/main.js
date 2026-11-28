@@ -44,8 +44,22 @@ async function createWindow() {
   await win.loadURL('http://127.0.0.1:3000/index.html');
 }
 
-app.whenReady().then(() => {
+async function serverIsRunning() {
+  try {
+    const response = await fetch('http://127.0.0.1:3000/api/health');
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function ensureServer() {
+  if (await serverIsRunning()) return;
   startServer();
+}
+
+app.whenReady().then(async () => {
+  await ensureServer();
   setTimeout(createWindow, 1500);
 
   app.on('activate', () => {
